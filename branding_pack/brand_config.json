@@ -1,0 +1,15 @@
+{
+  "brand_name": "TuMarca US",
+  "language": "es-US",
+  "colors": { "primary": "#FF6A00", "secondary": "#111111", "accent": "#FFD166" },
+  "logo_path": "/data/assets/logo.png",
+  "captions": { "font_size": 22, "outline": 1 },
+  "voice_model": "/data/models/es-ES-mls_10246-low.onnx",
+  "utm": { "source": "shorts", "medium": "video", "campaign_prefix": "promo_" },
+  "youtube": {
+    "title_template": "{product_title} | Oferta limitada",
+    "description_template": "Descubre {product_title}. Compra aquí: {product_url}\n\n#{brand} #oferta #envio",
+    "category_id": "22",
+    "privacy_status": "public"
+  }
+}

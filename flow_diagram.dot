@@ -1,0 +1,21 @@
+digraph G {
+  rankdir=LR;
+  node [shape=box, style="rounded"];
+  Shopify [label="Shopify Webhooks\nproducts/update\norders/create"];
+  TikTokShop [label="TikTok Shop Open Platform\n(Product media)"];
+  n8n [label="n8n Hub\n• Brief ES\n• TTS (Piper)\n• Render (FFmpeg)\n• Upload\n• Logs/UTM"];
+  YT [label="YouTube Data API\n(Shorts upload)"];
+  TikTokPost [label="TikTok Content Posting API\n(opcional)"];
+  Zapier [label="Zapier (Free)\nNotificaciones"];
+  Make [label="Make (Free)\nLogs/Sheets"];
+  Metrics [label="SQLite / metrics.db\nBandit nocturno"];
+
+  Shopify -> n8n;
+  TikTokShop -> n8n;
+  n8n -> YT;
+  n8n -> TikTokPost;
+  YT -> Zapier;
+  TikTokPost -> Make;
+  n8n -> Metrics [label="log métricas"];
+  Metrics -> n8n [label="feedback (bandit)"];
+}
