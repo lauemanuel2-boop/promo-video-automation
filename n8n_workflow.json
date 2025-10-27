@@ -1,0 +1,30 @@
+{
+  "name": "Promo Video Shopify → Shorts (ES) + Metrics (Starter)",
+  "nodes": [
+    { "parameters": { "path": "shopify_ingest", "options": { "responseCode": 202, "responseData": "accepted" } }, "id": "Webhook_Shopify", "name": "Webhook: Shopify products/update|orders/create", "type": "n8n-nodes-base.webhook", "typeVersion": 1, "position": [240, 300] },
+    { "parameters": { "functionCode": "const evt = items[0].json; const vId = `v${new Date().toISOString().slice(0,10).replace(/-/g,'')}-${Math.random().toString(36).slice(2,8)}`; return [{json:{...evt, meta:{...(evt.meta||{}), lang:'es', video_variation_id: vId}}}];" }, "id": "Fn_Tag_Variation", "name": "Function: set video_variation_id (ES)", "type": "n8n-nodes-base.function", "typeVersion": 1, "position": [520, 300] },
+    { "parameters": { "authentication": "headerAuth", "requestMethod": "POST", "url": "https://{SHOP}.myshopify.com/admin/api/{API_VERSION}/graphql.json", "jsonParameters": true, "options": { "headers": { "X-Shopify-Access-Token": "={{$env.SHOPIFY_TOKEN}}", "Content-Type": "application/json" } }, "bodyParametersJson": "{\"query\":\"query($id:ID!){ product(id:$id){ id title handle status media(first:10){ nodes{ preview{ image{ url } } ... on MediaImage{ image{ url } } } } } }\",\"variables\":{\"id\":\"gid://shopify/Product/{{$json.data.product_id}}\"}}"} , "id": "HTTP_Shopify_GQL", "name": "HTTP: Shopify GraphQL → product", "type": "n8n-nodes-base.httpRequest", "typeVersion": 1, "position": [820, 300] },
+    { "parameters": { "functionCode": "const p = items[0].json.data.product; const bullets = [`Beneficio 1 de ${p.title}`, `Beneficio 2`, `Prueba social`, `CTA: Compra ahora`]; const script = `${p.title}. ${bullets.join('. ')}.`; return [{json:{product:p, script, tts:{lang:'es', voice:'es'}, meta: $json.meta}}];" }, "id": "Fn_Brief_ES", "name": "Function: build ES script", "type": "n8n-nodes-base.function", "typeVersion": 1, "position": [1100, 300] },
+    { "parameters": { "command": "python3 /data/scripts/tts_and_srt.py", "input": "json", "options": {"output": "file"} }, "id": "Exec_TTS_SRT", "name": "Exec: TTS+SRT (Piper)", "type": "n8n-nodes-base.executeCommand", "typeVersion": 1, "position": [1400, 300] },
+    { "parameters": { "command": "bash /data/scripts/render_vertical.sh", "input": "json", "options": {"output": "file"} }, "id": "Exec_Render", "name": "Exec: Render FFmpeg 1080x1920", "type": "n8n-nodes-base.executeCommand", "typeVersion": 1, "position": [1680, 300] },
+    { "parameters": { "authentication": "oAuth2", "url": "https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status", "requestMethod": "POST", "jsonParameters": true, "options": { "headers": { "X-Upload-Content-Type": "video/mp4" } }, "bodyParametersJson": "{\"snippet\":{\"title\":\"{{$json.product.title}} - Promo\",\"description\":\"{{$json.product.handle}}\",\"categoryId\":\"22\",\"defaultLanguage\":\"es\"},\"status\":{\"privacyStatus\":\"public\",\"selfDeclaredMadeForKids\":false}}"} , "id": "HTTP_YT_Start", "name": "HTTP: YouTube start resumable", "type": "n8n-nodes-base.httpRequest", "typeVersion": 1, "position": [1980, 300], "credentials": { "oAuth2": { "id": "Google OAuth2 (YouTube)" } } },
+    { "parameters": { "authentication": "genericCredentialType", "genericAuthType": "headerAuth", "requestMethod": "PUT", "url": "={{ $json.headers.location }}", "options": { "headers": { "Content-Type": "video/mp4" } }, "sendBinaryData": true, "binaryPropertyName": "videoFile" }, "id": "HTTP_YT_Upload", "name": "HTTP: YouTube upload chunk", "type": "n8n-nodes-base.httpRequest", "typeVersion": 1, "position": [2280, 300] },
+    { "parameters": { "url": "https://hook.example.make.com/REEMPLAZA", "requestMethod": "POST", "jsonParameters": true, "options": {}, "bodyParametersJson": "{\"video_variation_id\":\"{{$json.meta.video_variation_id}}\",\"youtube_url\":\"https://youtube.com/watch?v={{$json.id}}\",\"product_handle\":\"{{$json.product.handle}}\"}" }, "id": "HTTP_Make_Log", "name": "HTTP: Make log", "type": "n8n-nodes-base.httpRequest", "typeVersion": 1, "position": [2560, 240] },
+    { "parameters": { "url": "https://hooks.zapier.com/hooks/catch/REEMPLAZA", "requestMethod": "POST", "jsonParameters": true, "bodyParametersJson": "{\"event\":\"video.published\",\"youtube_url\":\"https://youtube.com/watch?v={{$json.id}}\",\"variation\":\"{{$json.meta.video_variation_id}}\"}" }, "id": "HTTP_Zapier_Notify", "name": "HTTP: Zapier notify", "type": "n8n-nodes-base.httpRequest", "typeVersion": 1, "position": [2560, 360] },
+    { "parameters": { "command": "python3 /data/scripts/bandit_update.py", "input": "json" }, "id": "Exec_Bandit", "name": "Exec: Bandit nightly", "type": "n8n-nodes-base.executeCommand", "typeVersion": 1, "position": [2560, 480] }
+  ],
+  "connections": {
+    "Webhook: Shopify products/update|orders/create": { "main": [[{ "node": "Function: set video_variation_id (ES)", "type": "main"}]] },
+    "Function: set video_variation_id (ES)": { "main": [[{ "node": "HTTP: Shopify GraphQL → product", "type": "main"}]] },
+    "HTTP: Shopify GraphQL → product": { "main": [[{ "node": "Function: build ES script", "type": "main"}]] },
+    "Function: build ES script": { "main": [[{ "node": "Exec: TTS+SRT (Piper)", "type": "main"}]] },
+    "Exec: TTS+SRT (Piper)": { "main": [[{ "node": "Exec: Render FFmpeg 1080x1920", "type": "main"}]] },
+    "Exec: Render FFmpeg 1080x1920": { "main": [[{ "node": "HTTP: YouTube start resumable", "type": "main"}]] },
+    "HTTP: YouTube start resumable": { "main": [[{ "node": "HTTP: YouTube upload chunk", "type": "main"}]] },
+    "HTTP: YouTube upload chunk": { "main": [[
+      { "node": "HTTP: Make log", "type": "main" },
+      { "node": "HTTP: Zapier notify", "type": "main" },
+      { "node": "Exec: Bandit nightly", "type": "main" }
+    ]]}
+  }
+}
